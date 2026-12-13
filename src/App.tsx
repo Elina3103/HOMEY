@@ -30,6 +30,32 @@ export default function App(){
  const [password,setPassword]=useState("");
  const [busy,setBusy]=useState(false);
  const [familyId,setFamilyId]=useState<string|null>(null);
+ const [inviteLink,setInviteLink]=useState("");
+const [inviteBusy,setInviteBusy]=useState(false);
+
+const createInvitation = async () => {
+  if (!supabase || !familyId) return;
+
+  setInviteBusy(true);
+
+  const { data, error } = await supabase.rpc(
+    "create_family_invitation",
+    { fid: familyId }
+  );
+
+  setInviteBusy(false);
+
+  if (error) {
+    setNotice(error.message);
+    return;
+  }
+
+  const link = `${window.location.origin}/?invite=${data}`;
+  setInviteLink(link);
+  setNotice("Приглашение создано!");
+};
+ const [inviteLink,setInviteLink]=useState("");
+const [inviteBusy,setInviteBusy]=useState(false);
  const [cloudReady,setCloudReady]=useState(false);
  const [productQuery,setProductQuery]=useState("");
  const [recipeQuery,setRecipeQuery]=useState("");
