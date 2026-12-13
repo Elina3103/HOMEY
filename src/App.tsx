@@ -74,56 +74,82 @@ const createInvitation = async () => {
   let cancelled = false;
 
   const setupFamily = async () => {
-    const user = session.user;
+    let currentFamilyId: string | null = null;
 
-    // Проверяем, есть ли у пользователя семья
-    const { data: member, error: memberError } = await client
-      .from("family_members")
-      .select("family_id")
-      .eq("user_id", user.id)
-      .limit(1)
-      .maybeSingle();
+    // Проверяем, есть ли приглашение в адресе страницы
+    const inviteToken = new URLSearchParams(
+      window.location.search
+    ).get("invite");
 
-    if (memberError) {
-      if (!cancelled) setNotice(memberError.message);
-      return;
-    }
-
-    let currentFamilyId = member?.family_id;
-
-    // Если семьи нет — создаём её
-    if (!currentFamilyId) {
-      currentFamilyId = crypto.randomUUID();
-
-      const { error: familyError } = await client
-        .from("families")
-        .insert({
-          id: currentFamilyId,
-          name: "Наша семья",
-          created_by: user.id
+    // Если приглашение есть — присоединяемся к семье
+    if (inviteToken) {
+      const { data: invitedFamilyId, error: inviteError } =
+        await client.rpc("accept_family_invitation", {
+          invite_token: inviteToken
         });
 
-      if (familyError) {
-        if (!cancelled) setNotice(familyError.message);
+      if (inviteError) {
+        if (!cancelled) setNotice(inviteError.message);
         return;
       }
 
-      // Добавляем создателя в участники
-      const { error: joinError } = await client
+      currentFamilyId = invitedFamilyId;
+
+      // Убираем использованный код из адреса
+      window.history.replaceState(
+        {},
+        "",
+        window.location.pathname
+      );
+    } else {
+      // Если приглашения нет — проверяем существующую семью
+      const { data: member, error: memberError } = await client
         .from("family_members")
-        .insert({
-          family_id: currentFamilyId,
-          user_id: user.id,
-          role: "parent"
-        });
+        .select("family_id")
+        .eq("user_id", session.user.id)
+        .limit(1)
+        .maybeSingle();
 
-      if (joinError) {
-        if (!cancelled) setNotice(joinError.message);
+      if (memberError) {
+        if (!cancelled) setNotice(memberError.message);
         return;
+      }
+
+      currentFamilyId = member?.family_id ?? null;
+
+      // Если семьи нет — создаём её
+      if (!currentFamilyId) {
+        currentFamilyId = crypto.randomUUID();
+
+        const { error: familyError } = await client
+          .from("families")
+          .insert({
+            id: currentFamilyId,
+            name: "Наша семья",
+            created_by: session.user.id
+          });
+
+        if (familyError) {
+          if (!cancelled) setNotice(familyError.message);
+          return;
+        }
+
+        const { error: joinError } = await client
+          .from("family_members")
+          .insert({
+            family_id: currentFamilyId,
+            user_id: session.user.id,
+            role: "parent"
+          });
+
+        if (joinError) {
+          if (!cancelled) setNotice(joinError.message);
+          return;
+        }
       }
     }
 
-    // Загружаем семейные данные
+    // Загружаем общие данные семьи
     const { data: remote, error: remoteError } = await client
       .from("family_data")
       .select("payload")
@@ -138,7 +164,6 @@ const createInvitation = async () => {
     if (remote?.payload) {
       setData({ ...initialData, ...remote.payload });
     } else {
-      // Создаём первое облачное хранилище
       const { error: saveError } = await client
         .from("family_data")
         .insert({
@@ -155,7 +180,11 @@ const createInvitation = async () => {
     if (!cancelled) {
       setFamilyId(currentFamilyId);
       setCloudReady(true);
-      setNotice("Семейное пространство подключено!");
+      setNotice(
+        inviteToken
+          ? "Вы присоединились к семейному пространству!"
+          : "Семейное пространство подключено!"
+      );
     }
   };
 
