@@ -207,7 +207,48 @@ const [inviteBusy,setInviteBusy]=useState(false);
    {tab==="products"&&<div className="page">{cardTitle(<Apple size={18}/> ,"Библиотека продуктов",()=>open("product",blankProduct()),"Добавить продукт")}<p className="muted intro">Базовые продукты, которые часто используются дома. Сохраняйте свои позиции, пищевую ценность и штрихкоды.</p><section className="panel scanner-panel"><div className="scanner-heading"><div><b>Сканер продукта</b><small>Штрихкод EAN или QR-код</small></div><button className="primary-button" onClick={()=>{setScanOpen(!scanOpen);setScanMessage("")}}><ScanLine size={16}/>{scanOpen?"Закрыть сканер":"Сканировать"}</button></div>{scanOpen&&<div className="scanner-body"><video ref={videoRef} className="scanner-video" muted playsInline/><p className="muted">{scanMessage||"Наведите камеру на код упаковки. Если камера не поддерживается, введите код вручную."}</p><div className="scanner-input"><input value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="Введите штрихкод или QR-код"/><button className="soft-button" onClick={lookupBarcode}>Найти продукт</button></div></div>}</section><div className="product-tools"><label className="search-box"><Search size={16}/><input value={productQuery} onChange={e=>setProductQuery(e.target.value)} placeholder="Найти продукт…"/></label><select value={productCategory} onChange={e=>setProductCategory(e.target.value)}><option>Все</option>{[...new Set((data.products||[]).map(p=>p.category))].map(c=><option key={c}>{c}</option>)}</select></div><div className="product-grid">{(data.products||[]).filter(p=>(productCategory==="Все"||p.category===productCategory)&&p.name.toLowerCase().includes(productQuery.toLowerCase())).map(p=><section className="panel product-card" key={p.id}><div className="product-photo-wrap"><img className="product-photo" src={p.image||"/products/pantry.svg"} alt={p.name} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src="/products/pantry.svg"}}/><button className="photo-delete" aria-label="Удалить продукт" onClick={()=>remove("products",p.id)}><Trash2 size={15}/></button></div><div className="product-card-body"><span className="recipe-tag">{p.category}</span><h3>{p.name}</h3><p className="muted">{p.amount?`Запас: ${p.amount} ${p.unit}`:"Количество не указано"}</p><div className="nutrition-mini"><span>Б <b>{p.protein??0} г</b></span><span>Ж <b>{p.fat??0} г</b></span><span>У <b>{p.carbs??0} г</b></span><span>Ккал <b>{p.calories??0}</b></span></div>{p.barcode&&<small className="muted">Код: {p.barcode}</small>}<button className="soft-button full" onClick={()=>{update({shopping:[...data.shopping,{id:uid(),name:p.name,amount:p.amount?`${p.amount} ${p.unit}`:"",checked:false,source:"Из библиотеки"}]});setNotice("Продукт добавлен в покупки")}}><Plus size={14}/> В список покупок</button></div></section>)}</div>{!(data.products||[]).length&&<Empty text="Библиотека пока пуста"/>}</div>}
    {tab==="shopping"&&<div className="page">{cardTitle(<ShoppingBasket size={18}/>,"Список покупок",()=>open("shopping",{id:uid(),name:"",amount:"",checked:false,source:"Вручную"}))}<div className="shopping-tools"><div><b>{data.shopping.filter(x=>!x.checked).length}</b><span> осталось купить</span></div><button className="soft-button" onClick={addGenerated}><Plus size={16}/> Собрать из меню</button></div><section className="panel">{data.shopping.map(s=><div className={`shopping-row ${s.checked?"is-checked":""}`} key={s.id}><label><input type="checkbox" checked={s.checked} onChange={e=>update({shopping:data.shopping.map(x=>x.id===s.id?{...x,checked:e.target.checked}:x)})}/><span>{s.name}</span></label><small>{s.amount||s.source}</small><button className="icon-button" onClick={()=>remove("shopping",s.id)}><Trash2 size={15}/></button></div>)}{!data.shopping.length&&<Empty text="Список пока пуст"/>}</section><button className="text-button clear-button" onClick={()=>update({shopping:data.shopping.filter(x=>!x.checked)})}>Удалить купленное</button></div>}
    {tab==="homecare"&&<div className="page">{cardTitle(<House size={18}/>,"Домашние дела",()=>open("task",blankTask()))}<section className="panel">{data.tasks.map(t=><div className="task-row" key={t.id}><label><input type="checkbox" checked={t.done} onChange={e=>update({tasks:data.tasks.map(x=>x.id===t.id?{...x,done:e.target.checked}:x)})}/><span className={t.done?"done":""}>{t.title}</span></label><small>{dateLabel(t.due)} · {t.assignee}</small><button className="icon-button" onClick={()=>remove("tasks",t.id)}><Trash2 size={15}/></button></div>)}{!data.tasks.length&&<Empty text="Добавьте первое домашнее дело"/>}</section></div>}
-   {tab==="family"&&<div className="page"><section className="panel family-panel"><div className="family-illustration"><Users size={32}/></div><h2>Семья — одна команда</h2><p className="muted">Настройте семейное пространство, пригласите близких и распределите заботы.</p><label className="field"><span>Название семьи</span><input value={data.familyName} onChange={e=>update({familyName:e.target.value})}/></label><label className="field"><span>Общее меню взрослых</span><input value={data.adults} onChange={e=>update({adults:e.target.value})}/></label></section><section className="panel"><h3>Семейный аккаунт и синхронизация</h3>{!supabase&&<p className="notice-box">Облачная синхронизация пока не подключена. Данные сейчас сохраняются в этом браузере. Чтобы включить семейный доступ, настройте Supabase по инструкции в README.</p>}{supabase&&!session&&<div className="auth-box"><label className="field"><span>Email</span><input type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="field"><span>Пароль</span><input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label><div className="button-row"><button className="primary-button" disabled={busy} onClick={()=>auth("up")}>Создать аккаунт</button><button className="soft-button" disabled={busy} onClick={()=>auth("in")}>Войти</button></div></div>}{session&&<div className="account-row"><div><b>{session.user.email}</b><small>{familyId?"Семейное пространство подключено":"Аккаунт активен"}</small></div><button className="soft-button" onClick={signOut}><LogOut size={15}/> Выйти</button></div>}</section><section className="panel"><h3>Планирование доставок</h3>{cardTitle(<Package size={18}/>,"Заказы и доставки",()=>open("delivery",blankDelivery()))}{data.deliveries.map(d=><div className="delivery-row" key={d.id}><div className="delivery-icon"><Package size={18}/></div><div><b>{d.title}</b><small>{dateLabel(d.date)} · {d.time}</small></div><span className="status">{d.status}</span><button className="icon-button" onClick={()=>remove("deliveries",d.id)}><Trash2 size={15}/></button></div>)}</section></div>}
+   {tab==="family"&&<div className="page"><section className="panel family-panel"><div className="family-illustration"><Users size={32}/></div><h2>Семья — одна команда</h2><p className="muted">Настройте семейное пространство, пригласите близких и распределите заботы.</p><label className="field"><span>Название семьи</span><input value={data.familyName} onChange={e=>update({familyName:e.target.value})}/></label><label className="field"><span>Общее меню взрослых</span><input value={data.adults} onChange={e=>update({adults:e.target.value})}/></label></section><section className="panel"><h3>Семейный аккаунт и синхронизация</h3>{!supabase&&<p className="notice-box">Облачная синхронизация пока не подключена. Данные сейчас сохраняются в этом браузере. Чтобы включить семейный доступ, настройте Supabase по инструкции в README.</p>}{supabase&&!session&&<div className="auth-box"><label className="field"><span>Email</span><input type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="field"><span>Пароль</span><input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label><div className="button-row"><button className="primary-button" disabled={busy} onClick={()=>auth("up")}>Создать аккаунт</button><button className="soft-button" disabled={busy} onClick={()=>auth("in")}>Войти</button></div></div>}{session && (
+  <div className="account-row">
+    <div>
+      <b>{session.user.email}</b>
+      <small>
+        {familyId
+          ? "Семейное пространство подключено"
+          : "Аккаунт активен"}
+      </small>
+    </div>
+
+    {familyId && (
+      <button
+        className="soft-button"
+        disabled={inviteBusy}
+        onClick={createInvitation}
+      >
+        {inviteBusy ? "Создаём..." : "Пригласить родителя"}
+      </button>
+    )}
+
+    {inviteLink && (
+      <div className="invite-box">
+        <p>Ссылка для второго родителя:</p>
+        <input readOnly value={inviteLink} />
+        <button
+          className="soft-button"
+          onClick={() => {
+            navigator.clipboard.writeText(inviteLink);
+            setNotice("Ссылка скопирована!");
+          }}
+        >
+          Скопировать ссылку
+        </button>
+      </div>
+    )}
+
+    <button className="soft-button" onClick={signOut}>
+      <LogOut size={15}/> Выйти
+    </button>
+  </div>
+)}
   </main>
   <nav className="mobile-nav">{nav.slice(0,5).map(n=>{const Icon=n.icon;return <button key={n.id} className={tab===n.id?"active":""} onClick={()=>setTab(n.id)}><Icon size={19}/><small>{n.label}</small></button>})}</nav>
   {modal&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>{({meal:"Новое блюдо",child:"Профиль ребёнка",recipe:"Новый рецепт",product:"Новый продукт",task:"Новое дело",delivery:"Новая доставка",shopping:"Добавить покупку"} as any)[modal]}</h2><button className="icon-button" onClick={()=>setModal(null)}><X/></button></div>
