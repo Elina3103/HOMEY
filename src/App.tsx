@@ -43,7 +43,104 @@ export default function App(){
 
  useEffect(()=>{localStorage.setItem("homey-data",JSON.stringify(data))},[data]);
  useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:sub}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>sub.subscription.unsubscribe()},[]);
- useEffect(()=>{if(!supabase||!session?.user)return; (async()=>{const {data:member}=await supabase.from("family_members").select("family_id").eq("user_id",session.user.id).limit(1).maybeSingle();if(member?.family_id){setFamilyId(member.family_id);const {data:remote}=await supabase.from("family_data").select("payload").eq("family_id",member.family_id).maybeSingle();if(remote?.payload){setData({...initialData,...remote.payload});setCloudReady(true)}}})()},[session]);
+ useEffect(() => {
+  const client = supabase;
+  if (!client || !session?.user) return;
+
+  let cancelled = false;
+
+  const setupFamily = async () => {
+    const user = session.user;
+
+    // Проверяем, есть ли у пользователя семья
+    const { data: member, error: memberError } = await client
+      .from("family_members")
+      .select("family_id")
+      .eq("user_id", user.id)
+      .limit(1)
+      .maybeSingle();
+
+    if (memberError) {
+      if (!cancelled) setNotice(memberError.message);
+      return;
+    }
+
+    let currentFamilyId = member?.family_id;
+
+    // Если семьи нет — создаём её
+    if (!currentFamilyId) {
+      currentFamilyId = crypto.randomUUID();
+
+      const { error: familyError } = await client
+        .from("families")
+        .insert({
+          id: currentFamilyId,
+          name: "Наша семья",
+          created_by: user.id
+        });
+
+      if (familyError) {
+        if (!cancelled) setNotice(familyError.message);
+        return;
+      }
+
+      // Добавляем создателя в участники
+      const { error: joinError } = await client
+        .from("family_members")
+        .insert({
+          family_id: currentFamilyId,
+          user_id: user.id,
+          role: "parent"
+        });
+
+      if (joinError) {
+        if (!cancelled) setNotice(joinError.message);
+        return;
+      }
+    }
+
+    // Загружаем семейные данные
+    const { data: remote, error: remoteError } = await client
+      .from("family_data")
+      .select("payload")
+      .eq("family_id", currentFamilyId)
+      .maybeSingle();
+
+    if (remoteError) {
+      if (!cancelled) setNotice(remoteError.message);
+      return;
+    }
+
+    if (remote?.payload) {
+      setData({ ...initialData, ...remote.payload });
+    } else {
+      // Создаём первое облачное хранилище
+      const { error: saveError } = await client
+        .from("family_data")
+        .insert({
+          family_id: currentFamilyId,
+          payload: data
+        });
+
+      if (saveError) {
+        if (!cancelled) setNotice(saveError.message);
+        return;
+      }
+    }
+
+    if (!cancelled) {
+      setFamilyId(currentFamilyId);
+      setCloudReady(true);
+      setNotice("Семейное пространство подключено!");
+    }
+  };
+
+  setupFamily();
+
+  return () => {
+    cancelled = true;
+  };
+}, [session]);
  useEffect(()=>{if(!scanOpen)return;let active=true;let timer:number|undefined;(async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}});if(!active){stream.getTracks().forEach(t=>t.stop());return;}streamRef.current=stream;if(videoRef.current){videoRef.current.srcObject=stream;await videoRef.current.play();}const Detector=(window as any).BarcodeDetector;if(!Detector){setScanMessage("Автосканирование не поддерживается этим браузером. Введите штрихкод вручную ниже.");return;}const detector=new Detector({formats:["ean_13","ean_8","upc_a","upc_e","qr_code"]});const scan=async()=>{if(!active||!videoRef.current)return;try{const codes=await detector.detect(videoRef.current);if(codes?.length){const value=String(codes[0].rawValue||"");setBarcode(value);setScanMessage("Код распознан. Нажмите «Найти продукт».");return;}}catch{}timer=window.setTimeout(scan,450);};scan();}catch{setScanMessage("Не удалось открыть камеру. Проверьте разрешение или введите код вручную.");}})();return()=>{active=false;if(timer)window.clearTimeout(timer);streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;}},[scanOpen]);
  useEffect(()=>{const client=supabase;if(!client||!familyId||!cloudReady)return;const timer=window.setTimeout(async()=>{await client.from("family_data").upsert({family_id:familyId,payload:data,updated_at:new Date().toISOString()})},700);return()=>window.clearTimeout(timer)},[data,familyId,cloudReady]);
  const update=(patch:Partial<HomeyData>)=>setData(d=>({...d,...patch}));
