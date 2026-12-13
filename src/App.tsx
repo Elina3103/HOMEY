@@ -54,8 +54,6 @@ const createInvitation = async () => {
   setInviteLink(link);
   setNotice("Приглашение создано!");
 };
- const [inviteLink,setInviteLink]=useState("");
-const [inviteBusy,setInviteBusy]=useState(false);
  const [cloudReady,setCloudReady]=useState(false);
  const [productQuery,setProductQuery]=useState("");
  const [recipeQuery,setRecipeQuery]=useState("");
