@@ -247,7 +247,10 @@ const createInvitation = async () => {
     </button>
   </div>
 )}
-  </main>
+</section>
+</div>}
+</main>
+
   <nav className="mobile-nav">{nav.slice(0,5).map(n=>{const Icon=n.icon;return <button key={n.id} className={tab===n.id?"active":""} onClick={()=>setTab(n.id)}><Icon size={19}/><small>{n.label}</small></button>})}</nav>
   {modal&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>{({meal:"Новое блюдо",child:"Профиль ребёнка",recipe:"Новый рецепт",product:"Новый продукт",task:"Новое дело",delivery:"Новая доставка",shopping:"Добавить покупку"} as any)[modal]}</h2><button className="icon-button" onClick={()=>setModal(null)}><X/></button></div>
    {modal==="meal"&&<><Field label="Название блюда" value={draft.title} onChange={(v:string)=>setDraft({...draft,title:v})}/><Field label="Ингредиенты через запятую" value={draft.ingredients} onChange={(v:string)=>setDraft({...draft,ingredients:v})}/><div className="form-grid"><SelectField label="Приём пищи" value={draft.slot} options={["Завтрак","Обед","Ужин","Перекус"]} onChange={(v:string)=>setDraft({...draft,slot:v})}/><SelectField label="Для кого" value={draft.category} options={["Для взрослых","Для детей","Для всей семьи"]} onChange={(v:string)=>setDraft({...draft,category:v})}/></div><Field label="Количество порций" type="number" value={String(draft.servings)} onChange={(v:string)=>setDraft({...draft,servings:Number(v)})}/><Field label="Заметки" value={draft.notes} onChange={(v:string)=>setDraft({...draft,notes:v})}/></>}
